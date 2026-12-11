@@ -209,6 +209,49 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function folder(id){return S.folders.find(function(f){return f.id===id})}
+
+/* ---------- Sistem Target: model, progres, status ----------
+   note.plan (opsional, hanya untuk goal): {deadline:ms|null, items:[{id,text,done}], stages:[{id,title,items:[...]}]}
+   Catatan lama tanpa plan tetap berperilaku seperti sebelumnya (pakai note.done manual). */
+function cleanItems(a){
+  return (Array.isArray(a)?a:[]).filter(function(x){return x&&x.id}).map(function(x){
+    return {id:String(x.id),text:String(x.text||'').slice(0,200),done:!!x.done}});
+}
+function cleanPlan(p){
+  if(!p||typeof p!=='object')return null;
+  var st=(Array.isArray(p.stages)?p.stages:[]).filter(function(s){return s&&s.id}).map(function(s){
+    return {id:String(s.id),title:String(s.title||'').slice(0,80),items:cleanItems(s.items)}});
+  var dl=+p.deadline;
+  return {deadline:dl>0?dl:null,items:cleanItems(p.items),stages:st};
+}
+function countItems(items){
+  var d=0;items.forEach(function(i){if(i.done)d++});
+  return {total:items.length,done:d,pct:items.length?Math.round(d/items.length*100):0};
+}
+/* progres keseluruhan: semua pekerjaan di target + semua tahapan, bobot sama.
+   Tahapan tanpa pekerjaan tidak ikut dihitung. */
+function progress(n){
+  var p=n&&n.goal&&n.plan,all=[];
+  if(p){all=all.concat(p.items||[]);(p.stages||[]).forEach(function(s){all=all.concat(s.items||[])})}
+  var r=countItems(all);r.has=r.total>0;return r;
+}
+function stageProgress(s){var r=countItems(s.items||[]);r.has=r.total>0;return r}
+/* Target ber-checklist: selesai = semua tercentang. Tanpa checklist: pakai done manual. */
+function isDone(n){
+  if(!n||!n.goal)return false;
+  var pr=progress(n);
+  return pr.has?pr.done===pr.total:!!n.done;
+}
+/* status turunan (tidak disimpan): belum | proses | selesai */
+function statusOf(n){
+  if(!n||!n.goal)return null;
+  if(isDone(n))return 'selesai';
+  return progress(n).done>0?'proses':'belum';
+}
+/* terlambat = penanda tambahan, bukan status: deadline lewat dan belum selesai */
+function isLate(n){
+  return !!(n&&n.goal&&n.plan&&n.plan.deadline&&!isDone(n)&&n.plan.deadline<Date.now());
+}
 function toast(m){var t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove('on')},2000)}
 function copyText(txt){
   if(!txt){toast('Catatan masih kosong');return}
@@ -237,7 +280,7 @@ function render(){
     return true;
   });
   list.sort(function(a,b){
-    var da=a.goal&&a.done?1:0,db=b.goal&&b.done?1:0;
+    var da=isDone(a)?1:0,db=isDone(b)?1:0;
     return da-db||b.updated-a.updated;
   });
   var h='';
@@ -245,10 +288,11 @@ function render(){
     var f=folder(n.folder);
     var badge=f?'<span class="badge" style="background:'+f.color+'26;color:'+f.color+'">'+esc(f.emoji)+' '+esc(f.name)+'</span>':'<span></span>';
     var act=n.goal
-      ?'<span class="tick'+(n.done?' on':'')+'" data-tick="'+n.id+'" role="checkbox" aria-checked="'+!!n.done+'" aria-label="Tandai tuntas"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>'
+      ?'<span class="tick'+(isDone(n)?' on':'')+'" data-tick="'+n.id+'" role="checkbox" aria-checked="'+isDone(n)+'" aria-label="Tandai tuntas"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>'
       :'<span class="copy" data-copy="'+n.id+'" role="button" aria-label="Salin isi"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></span>';
-    var st=n.goal?'<span class="state '+(n.done?'ok':'todo')+'">'+(n.done?'TUNTAS':'Belum tuntas')+'</span>':'';
-    h+='<div class="note'+(n.goal&&n.done?' done':'')+'" data-open="'+n.id+'" tabindex="0" role="button">'
+    var dn=isDone(n);
+    var st=n.goal?'<span class="state '+(dn?'ok':'todo')+'">'+(dn?'TUNTAS':'Belum tuntas')+'</span>':'';
+    h+='<div class="note'+(dn?' done':'')+'" data-open="'+n.id+'" tabindex="0" role="button">'
       +'<div class="top">'+badge+act+'</div>'
       +(n.title?'<h3>'+esc(n.title)+'</h3>':'')
       +(n.body?'<p>'+esc(n.body.slice(0,600))+'</p>':'')
@@ -263,7 +307,7 @@ function render(){
       :'<b>Belum ada catatan</b>Ketuk tombol + untuk mulai mencatat.';
   }
   $('count').textContent=S.notes.length+' catatan';
-  var goals=S.notes.filter(function(n){return n.goal}).length,done=S.notes.filter(function(n){return n.goal&&n.done}).length;
+  var goals=S.notes.filter(function(n){return n.goal}).length,done=S.notes.filter(isDone).length;
   $('stat').textContent=S.notes.length+' catatan · '+S.folders.length+' folder · '+done+'/'+goals+' target tuntas';
 }
 
@@ -295,8 +339,8 @@ function closeEditor(keep){
     if(!c.title&&!c.body.trim()){if(idx>=0)S.notes.splice(idx,1)}
     else{
       var old=idx>=0?S.notes[idx]:null;
-      var changed=!old||old.title!==c.title||old.body!==c.body||old.folder!==c.folder||old.goal!==c.goal;
-      if(!c.goal)c.done=false;
+      var changed=!old||old.title!==c.title||old.body!==c.body||old.folder!==c.folder||old.goal!==c.goal||JSON.stringify(old.plan||null)!==JSON.stringify(c.plan||null);
+      if(!c.goal){c.done=false;delete c.plan}
       if(changed)c.updated=Date.now();
       delete c.isNew;
       if(idx>=0)S.notes[idx]=c;else S.notes.push(c);
@@ -337,7 +381,7 @@ $('chips').addEventListener('click',function(e){
 });
 $('list').addEventListener('click',function(e){
   var t=e.target.closest('[data-tick]');
-  if(t){e.stopPropagation();var n=S.notes.find(function(x){return x.id===t.dataset.tick});if(n){n.done=!n.done;n.updated=Date.now();save();render();toast(n.done?'Target tuntas':'Dibuka kembali')}return}
+  if(t){e.stopPropagation();var n=S.notes.find(function(x){return x.id===t.dataset.tick});if(n){if(progress(n).has){toast('Selesai otomatis saat semua checklist tercentang');return}n.done=!n.done;n.updated=Date.now();save();render();toast(n.done?'Target tuntas':'Dibuka kembali')}return}
   var c=e.target.closest('[data-copy]');
   if(c){e.stopPropagation();var m=S.notes.find(function(x){return x.id===c.dataset.copy});if(m)copyText(m.body||m.title);return}
   var o=e.target.closest('[data-open]');if(o)openEditor(o.dataset.open);
@@ -390,7 +434,7 @@ $('flist').addEventListener('click',function(e){
 
 /* ---------- Backup ---------- */
 $('exp').addEventListener('click',function(){
-  var blob=new Blob([JSON.stringify({app:'catet-woy',version:1,exported:new Date().toISOString(),notes:S.notes,folders:S.folders},null,2)],{type:'application/json'});
+  var blob=new Blob([JSON.stringify({app:'catet-woy',version:2,exported:new Date().toISOString(),notes:S.notes,folders:S.folders},null,2)],{type:'application/json'});
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download='catet-woy-backup-'+new Date().toISOString().slice(0,10)+'.json';
   document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},1000);toast('Backup diekspor');
@@ -408,6 +452,7 @@ $('file').addEventListener('change',function(e){
       d.notes.forEach(function(x){
         if(!x||!x.id)return;
         var n={id:String(x.id),title:String(x.title||''),body:String(x.body||''),folder:fids[x.folder]?x.folder:'',goal:!!x.goal,done:!!x.goal&&!!x.done,created:+x.created||Date.now(),updated:+x.updated||Date.now()};
+        var pl=n.goal?cleanPlan(x.plan):null;if(pl)n.plan=pl;
         var o=nids[n.id];
         if(!o){S.notes.push(n);add++}else if(n.updated>o.updated){S.notes[S.notes.indexOf(o)]=n;upd++}
       });
