@@ -32,12 +32,14 @@ button{cursor:pointer;border:0;background:none}
 .search svg{flex:none;opacity:.6}
 .search input{flex:1;background:none;border:0;outline:0;height:100%;font-size:15px}
 .search input::placeholder{color:var(--dim)}
-.folders{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px;scrollbar-width:none}
+.folders{position:relative;display:flex;gap:8px;overflow-x:auto;padding:12px 28px 4px 2px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:0 12px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}
 .folders::-webkit-scrollbar{display:none}
-.cap{flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:14px;color:var(--dim);transition:background .15s}
+.cap{scroll-snap-align:start;flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:14px;color:var(--dim);transition:background .15s}
 .cap.on{background:var(--c,#444);border-color:transparent;color:#121214;font-weight:600}
 .cap.add{width:36px;padding:0;justify-content:center;font-size:20px;color:var(--text)}
-.chips{display:flex;gap:8px;padding:10px 2px 14px}
+.chips{display:flex;gap:8px;padding:10px 2px 14px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none}
 .chip{height:32px;padding:0 14px;border-radius:10px;font-size:13px;color:var(--dim);border:1px solid var(--line)}
 .chip.on{color:var(--text);background:var(--card2);border-color:#44444c}
 .masonry{columns:2;column-gap:12px}
@@ -107,6 +109,10 @@ button{cursor:pointer;border:0;background:none}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);transform:translate(-50%,20px);background:#EDE9E2;color:#121214;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:88%;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .note.late{border-color:rgba(229,115,107,.5)}
+.note.chain{box-shadow:inset 3px 0 0 var(--amber)}
+.note.chain.done{box-shadow:inset 3px 0 0 var(--green)}
+.stl{margin-top:10px;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stl b{color:var(--amber);font-weight:700}
 .gm{margin-top:12px}
 .trk{display:flex;align-items:center}
 .trk .d{flex:none;width:12px;height:12px;border-radius:50%;border:2px solid #4a4a52;background:var(--card)}
@@ -171,8 +177,9 @@ button{cursor:pointer;border:0;background:none}
     <div class="folders" id="folders" role="tablist" aria-label="Folder"></div>
     <div class="chips" id="chips">
       <button class="chip on" data-m="all">Semua</button>
-      <button class="chip" data-m="goal">Target</button>
-      <button class="chip" data-m="normal">Biasa</button>
+      <button class="chip" data-m="note">Biasa</button>
+      <button class="chip" data-m="target">Target</button>
+      <button class="chip" data-m="chain">Berantai</button>
     </div>
     <div class="masonry" id="list"></div>
     <div class="empty" id="empty" hidden></div>
@@ -390,11 +397,18 @@ function dlChip(n){
   var soon=p.deadline-Date.now()<864e5*3;
   return '<span class="dlc'+(soon?' soon':'')+'">'+(soon?'⏰ ':'')+d+'</span>';
 }
+function stageLine(n){
+  var stg=(n.plan&&n.plan.stages)||[];if(typeOf(n)!=='chain'||!stg.length)return '';
+  var act=stg.length-1,i;
+  for(i=0;i<stg.length;i++){var sp=stageProgress(stg[i]);if(!(sp.has&&sp.done===sp.total)){act=i;break}}
+  var t=(stg[act].title||'').trim();
+  return '<div class="stl"><b>Tahap '+(act+1)+'/'+stg.length+'</b>'+(t?' · '+esc(t):'')+'</div>';
+}
 function goalMeter(n){
   var pr=progress(n),p=n.plan,stg=(p&&p.stages)||[];
   /* target lama tanpa checklist/deadline: tampilan sama seperti dulu */
-  if(!pr.has&&!(p&&p.deadline))return '<span class="state todo">Belum tuntas</span>';
-  var h='<div class="gm">',label;
+  if(!pr.has&&!(p&&p.deadline))return stageLine(n)+'<span class="state todo">Belum tuntas</span>';
+  var h=stageLine(n)+'<div class="gm">',label;
   if(stg.length>=2&&stg.length<=10){
     var act=-1,i;
     for(i=0;i<stg.length;i++){var sp=stageProgress(stg[i]);if(!(sp.has&&sp.done===sp.total)){act=i;break}}
@@ -419,20 +433,19 @@ function goalMeter(n){
 
 /* ---------- Render ---------- */
 function renderFolders(){
-  var h='<button class="cap'+(ui.folder==='all'?' on':'')+'" style="--c:#ECE8E1" data-f="all" role="tab">Semua</button>';
+  var sl=$('folders').scrollLeft,h='<button class="cap'+(ui.folder==='all'?' on':'')+'" style="--c:#ECE8E1" data-f="all" role="tab">Semua</button>';
   S.folders.forEach(function(f){
     h+='<button class="cap'+(ui.folder===f.id?' on':'')+'" style="--c:'+f.color+'" data-f="'+f.id+'" role="tab">'+esc(f.emoji)+' '+esc(f.name)+'</button>';
   });
   h+='<button class="cap add" id="fadd" aria-label="Tambah atau kelola folder">+</button>';
-  $('folders').innerHTML=h;
+  $('folders').innerHTML=h;$('folders').scrollLeft=sl;
 }
 function render(){
   renderFolders();
   var q=ui.q.trim().toLowerCase();
   var list=S.notes.filter(function(n){
     if(ui.folder!=='all'&&n.folder!==ui.folder)return false;
-    if(ui.mode==='goal'&&!n.goal)return false;
-    if(ui.mode==='normal'&&n.goal)return false;
+    if(ui.mode!=='all'&&typeOf(n)!==ui.mode)return false;
     if(q&&(n.title+' '+n.body+' '+planText(n)).toLowerCase().indexOf(q)<0)return false;
     return true;
   });
@@ -449,7 +462,7 @@ function render(){
       :'<span class="copy" data-copy="'+n.id+'" role="button" aria-label="Salin isi"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></span>';
     var dn=isDone(n);
     var st=n.goal?(dn?'<span class="state ok">TUNTAS</span>':goalMeter(n)):'';
-    h+='<div class="note'+(dn?' done':'')+(isLate(n)?' late':'')+'" data-open="'+n.id+'" tabindex="0" role="button">'
+    h+='<div class="note'+(dn?' done':'')+(isLate(n)?' late':'')+(typeOf(n)==='chain'?' chain':'')+'" data-open="'+n.id+'" tabindex="0" role="button">'
       +'<div class="top">'+badge+act+'</div>'
       +(n.title?'<h3>'+esc(n.title)+'</h3>':(!n.body&&!n.goal?'<h3>Tanpa judul</h3>':''))
       +(n.body?'<p>'+esc(n.body.slice(0,600))+'</p>':'')
@@ -469,7 +482,7 @@ function render(){
 }
 
 /* ---------- Editor: rencana target (deadline, pekerjaan, tahapan) ---------- */
-var APP_BUILD='2026-12-12 · Tahap B.1 (tempel daftar bertahap)';
+var APP_BUILD='2026-12-12 · Tahap C (filter jenis, carousel folder, kartu Berantai)';
 function premigData(){try{return localStorage.getItem(PREMIG_KEY)}catch(e){return null}}
 function pad2(n){return (n<10?'0':'')+n}
 function ensurePlan(){if(!ui.cur.plan)ui.cur.plan={deadline:null,items:[],stages:[]};return ui.cur.plan}
@@ -689,7 +702,12 @@ function renderFList(){
 $('q').addEventListener('input',function(e){ui.q=e.target.value;render()});
 $('folders').addEventListener('click',function(e){
   if(e.target.closest('#fadd')){openFM();return}
-  var b=e.target.closest('[data-f]');if(b){ui.folder=b.dataset.f;render()}
+  var b=e.target.closest('[data-f]');
+  if(b){
+    ui.folder=b.dataset.f;render();
+    var box=$('folders'),on=box.querySelector('.cap.on');
+    if(on)box.scrollTo({left:on.offsetLeft-(box.clientWidth-on.offsetWidth)/2,behavior:'smooth'});
+  }
 });
 $('chips').addEventListener('click',function(e){
   var b=e.target.closest('[data-m]');if(!b)return;ui.mode=b.dataset.m;
