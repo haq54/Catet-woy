@@ -1,0 +1,18 @@
+/* base.css: token warna, reset, kerangka halaman, aturan global */
+:root{
+  --bg:#121214; --card:#1E1E22; --card2:#26262b; --line:#2e2e34;
+  --text:#ECE8E1; --dim:#9a968f; --amber:#E8A94B; --green:#6FCF97; --red:#E5736B;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --r:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);height:100%}
+body{overscroll-behavior-y:none}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.app{max-width:720px;margin:0 auto;min-height:100%;padding:calc(env(safe-area-inset-top,0px) + 16px) 14px calc(env(safe-area-inset-bottom,0px) + 110px)}
+.view{display:none}
+.view.on{display:block}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
