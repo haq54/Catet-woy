@@ -147,6 +147,14 @@ button{cursor:pointer;border:0;background:none}
 .stt{font-family:var(--serif);font-size:17px;font-weight:600}
 .sub{font-size:12.5px;color:var(--dim);margin:0 0 4px;line-height:1.5}
 .btn.wide{width:100%;margin-top:4px;border-style:dashed;color:var(--dim)}
+.tgl{transition:transform .15s;font-size:15px}
+.tgl.open{transform:rotate(90deg)}
+.cnt{flex:none;font-size:12px;color:var(--dim);padding:2px 9px;border-radius:8px;background:var(--card2);white-space:nowrap}
+.cnt.ok{color:var(--green);background:rgba(111,207,151,.16)}
+.stg.col{padding-bottom:10px}
+.stg.col .pbar{margin:0 4px}
+.pmt{width:100%;height:210px;resize:vertical;border-radius:12px;background:var(--bg);border:1px solid var(--line);padding:12px;outline:0;line-height:1.5;font-size:15px;margin-top:8px}
+.pmt:focus{border-color:var(--amber)}
 @media (min-width:640px){.masonry{columns:3}.modal{align-items:center}.panel{border-radius:24px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -235,6 +243,18 @@ button{cursor:pointer;border:0;background:none}
     </div>
   </div>
 </div>
+<div class="modal" id="pm">
+  <div class="panel">
+    <h2>Tempel daftar</h2>
+    <div class="sub">Satu baris = satu pekerjaan. Penanda seperti -, •, 1. atau [ ] dibuang otomatis. Baris berpenanda [x] atau ✅ dihitung sudah selesai.</div>
+    <textarea class="pmt" id="pmt" placeholder="Tempel di sini..." aria-label="Daftar pekerjaan"></textarea>
+    <div class="ptxt" id="pmc"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button class="btn" id="pmx">Batal</button>
+      <button class="btn pri" id="pmok">Tambahkan</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -252,7 +272,7 @@ var DEF_FOLDERS=[
 ];
 var S=load();
 migrate();
-var ui={folder:'all',mode:'all',q:'',cur:null,editFolder:null,color:COLORS[0]};
+var ui={folder:'all',mode:'all',q:'',cur:null,col:{},pasteKey:null,editFolder:null,color:COLORS[0]};
 var $=function(i){return document.getElementById(i)};
 
 function load(){
@@ -449,7 +469,7 @@ function render(){
 }
 
 /* ---------- Editor: rencana target (deadline, pekerjaan, tahapan) ---------- */
-var APP_BUILD='2026-12-11 · Tahap A (jenis catatan)';
+var APP_BUILD='2026-12-12 · Tahap B (tahapan lipat, tempel daftar)';
 function premigData(){try{return localStorage.getItem(PREMIG_KEY)}catch(e){return null}}
 function pad2(n){return (n<10?'0':'')+n}
 function ensurePlan(){if(!ui.cur.plan)ui.cur.plan={deadline:null,items:[],stages:[]};return ui.cur.plan}
@@ -483,7 +503,8 @@ function itemsHtml(list,key){
       +'<textarea class="pit'+(it.done?' dn':'')+'" rows="1" data-it="1" data-l="'+key+'" data-i="'+it.id+'" maxlength="200" placeholder="Pekerjaan" aria-label="Nama pekerjaan">'+esc(it.text)+'</textarea>'
       +'<button class="pbt" data-rm="1" data-l="'+key+'" data-i="'+it.id+'" aria-label="Hapus pekerjaan">×</button></div>';
   });
-  return h+'<div class="pi"><input class="pit add" data-add="'+key+'" maxlength="200" placeholder="+ Tambah pekerjaan" aria-label="Tambah pekerjaan"><button class="pbt" data-addb="'+key+'" aria-label="Tambah">＋</button></div>';
+  return h+'<div class="pi"><input class="pit add" data-add="'+key+'" maxlength="200" placeholder="+ Tambah pekerjaan" aria-label="Tambah pekerjaan"><button class="pbt" data-addb="'+key+'" aria-label="Tambah">＋</button></div>'
+    +'<button class="btn wide" data-paste="'+key+'">Tempel daftar</button>';
 }
 function barHtml(r){return '<div class="pbar'+(r.has&&r.done===r.total?' full':'')+'"><i style="width:'+r.pct+'%"></i></div>'}
 function renderPlan(){
@@ -502,13 +523,15 @@ function renderPlan(){
   }else{
     h+='<div class="lbl">Tahapan</div>'+(p.stages.length?'':'<div class="sub">Tambahkan tahapan pertama, lalu isi pekerjaannya.</div>');
     p.stages.forEach(function(st,i){
-      var sr=stageProgress(st);
-      h+='<div class="stg"><div class="pi"><textarea class="pit stt" rows="1" data-st="'+st.id+'" maxlength="80" placeholder="Nama tahapan" aria-label="Nama tahapan">'+esc(st.title)+'</textarea>'
+      var sr=stageProgress(st),col=!!ui.col[st.id],full=sr.has&&sr.done===sr.total;
+      h+='<div class="stg'+(col?' col':'')+'"><div class="pi">'
+        +'<button class="pbt tgl'+(col?'':' open')+'" data-tg="'+st.id+'" aria-expanded="'+(!col)+'" aria-label="'+(col?'Buka':'Lipat')+' tahapan">▸</button>'
+        +'<textarea class="pit stt" rows="1" data-st="'+st.id+'" maxlength="80" placeholder="Nama tahapan" aria-label="Nama tahapan">'+esc(st.title)+'</textarea>'
+        +'<span class="cnt'+(full?' ok':'')+'" aria-label="Progres tahapan">'+(sr.has?sr.done+'/'+sr.total:'0')+'</span>'
         +'<button class="pbt" data-up="'+st.id+'"'+(i===0?' disabled':'')+' aria-label="Naikkan tahapan">▲</button>'
         +'<button class="pbt" data-dn="'+st.id+'"'+(i===p.stages.length-1?' disabled':'')+' aria-label="Turunkan tahapan">▼</button>'
         +'<button class="pbt" data-rs="'+st.id+'" aria-label="Hapus tahapan">×</button></div>'
-        +'<div class="ptxt" style="margin:0 0 6px">'+(sr.has?sr.done+' dari '+sr.total+' · '+sr.pct+'%':'Belum ada pekerjaan')+'</div>'
-        +itemsHtml(st.items,st.id)+'</div>';
+        +(col?barHtml(sr):itemsHtml(st.items,st.id))+'</div>';
     });
     h+='<button class="btn wide" id="padds">+ Tambah tahapan</button>';
   }
@@ -535,6 +558,8 @@ $('eplan').addEventListener('click',function(e){
   if(b.id==='pdclr'){$('pdate').value='';$('ptime').value='';readDeadline();return}
   if(b.id==='padds'){p=ensurePlan();k=uid();p.stages.push({id:k,title:'',items:[]});renderPlan();focusEl('[data-st="'+k+'"]');return}
   if(d.addb){addItem(d.addb);return}
+  if(d.tg){ui.col[d.tg]=!ui.col[d.tg];renderPlan();return}
+  if(d.paste){openPaste(d.paste);return}
   if(d.ck||d.rm){
     l=getList(d.l);if(!l)return;i=l.findIndex(function(x){return x.id===d.i});if(i<0)return;
     if(d.ck)l[i].done=!l[i].done;else l.splice(i,1);
@@ -586,6 +611,8 @@ function openEditor(id){
     n={id:uid(),title:'',body:'',folder:(ui.folder!=='all'?ui.folder:''),type:'note',goal:false,done:false,created:Date.now(),updated:Date.now(),isNew:true};
   }
   ui.cur=normalizeNote(JSON.parse(JSON.stringify(n)));
+  /* tahapan yang sudah tuntas otomatis terlipat saat editor dibuka */
+  ui.col={};if(ui.cur.plan)ui.cur.plan.stages.forEach(function(s){var r=stageProgress(s);if(r.has&&r.done===r.total)ui.col[s.id]=true});
   $('et').value=n.title;$('eb').value=n.body;
   renderType();renderEdFolders();
   $('emeta').textContent=n.isNew?'':'Diubah '+new Date(n.updated).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
@@ -721,6 +748,37 @@ $('flist').addEventListener('click',function(e){
   }
 });
 
+/* ---------- Tempel daftar ---------- */
+function parseList(t){
+  var out=[];
+  String(t).split(/\r?\n/).forEach(function(line){
+    var s=line.replace(/\t/g,' ').trim(),done=false;
+    s=s.replace(/^(?:[•▪●○◦·–—]\s*|[-*+](?:\s+|$)|\d{1,3}[.)]\s+)/,'');
+    var m=s.match(/^(?:[\[(]\s*([xX✓✔]?)\s*[\])]|([☐☑✅✓✔]))\s*/);
+    if(m){done=!!(m[1]||(m[2]&&m[2]!=='☐'));s=s.slice(m[0].length)}
+    s=s.trim();
+    if(s)out.push({text:s.slice(0,200),done:done});
+  });
+  return out;
+}
+function pasteCount(){
+  var r=parseList($('pmt').value),d=r.filter(function(x){return x.done}).length;
+  $('pmc').textContent=r.length?r.length+' pekerjaan akan ditambahkan'+(d?' ('+d+' sudah selesai)':''):'';
+}
+function openPaste(key){
+  flushPending();ui.pasteKey=key;$('pmt').value='';pasteCount();
+  $('pm').classList.add('on');setTimeout(function(){$('pmt').focus()},50);
+}
+$('pmt').addEventListener('input',pasteCount);
+$('pmx').addEventListener('click',function(){$('pm').classList.remove('on')});
+$('pm').addEventListener('click',function(e){if(e.target===$('pm'))$('pm').classList.remove('on')});
+$('pmok').addEventListener('click',function(){
+  var r=parseList($('pmt').value),l=ui.cur&&getList(ui.pasteKey);
+  if(!l||!r.length){toast('Tidak ada baris untuk ditambahkan');return}
+  r.forEach(function(x){l.push({id:uid(),text:x.text,done:x.done})});
+  $('pm').classList.remove('on');renderPlan();toast(r.length+' pekerjaan ditambahkan');
+});
+
 /* ---------- Backup ---------- */
 function download(text,name){
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));
@@ -765,7 +823,7 @@ $('wipe').addEventListener('click',function(){
   S.notes=[];save();try{localStorage.removeItem(PREMIG_KEY)}catch(e){}render();toast('Semua catatan dihapus');
 });
 document.addEventListener('keydown',function(e){
-  if(e.key==='Escape'){if($('fm').classList.contains('on'))$('fm').classList.remove('on');else if(ui.cur)closeEditor(true)}
+  if(e.key==='Escape'){if($('pm').classList.contains('on'))$('pm').classList.remove('on');else if($('fm').classList.contains('on'))$('fm').classList.remove('on');else if(ui.cur)closeEditor(true)}
 });
 window.addEventListener('pagehide',function(){if(ui.cur){flushPending();var c=ui.cur;c.title=$('et').value.trim();c.body=$('eb').value;tidyPlan(c);/* draft aman: simpan jika ada isi */
   if(c.title||c.body.trim()||c.plan){var i=S.notes.findIndex(function(x){return x.id===c.id});c.updated=Date.now();delete c.isNew;if(i>=0)S.notes[i]=c;else S.notes.push(c);save()}}});
