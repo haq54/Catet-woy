@@ -2,9 +2,11 @@
 import {$,uid,esc,toast} from './utils.js';
 import {COLORS,save,folder,S,ui} from './state.js';
 import {render} from './render.js';
+import {openLayer,closeLayer} from './nav.js';
 
 /* ---------- Folder manager ---------- */
-function openFM(){ui.editFolder=null;resetFForm();renderFList();$('fm').classList.add('on')}
+function openFM(){ui.editFolder=null;resetFForm();renderFList();$('fm').classList.add('on');openLayer('fm',function(){$('fm').classList.remove('on')})}
+function closeFM(){$('fm').classList.remove('on');closeLayer('fm')}
 function resetFForm(){
   $('fe').value='📁';$('fn').value='';ui.color=COLORS[S.folders.length%COLORS.length];
   $('fform').textContent=ui.editFolder?'Ubah folder':'Folder baru';
@@ -26,8 +28,8 @@ function renderFList(){
 export function initFolderManager(){
   $('fadd').addEventListener('click',openFM);
   $('mng').addEventListener('click',openFM);
-  $('fclose').addEventListener('click',function(){$('fm').classList.remove('on')});
-  $('fm').addEventListener('click',function(e){if(e.target===$('fm'))$('fm').classList.remove('on')});
+  $('fclose').addEventListener('click',closeFM);
+  $('fm').addEventListener('click',function(e){if(e.target===$('fm'))closeFM()});
   $('fc').addEventListener('click',function(e){var b=e.target.closest('[data-c]');if(b){ui.color=b.dataset.c;[].forEach.call($('fc').children,function(x){x.classList.toggle('on',x===b)})}});
   $('fsave').addEventListener('click',function(){
     var name=$('fn').value.trim(),emoji=$('fe').value.trim()||'📁';
