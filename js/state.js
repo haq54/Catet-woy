@@ -17,6 +17,7 @@ export function load(){
 }
 export function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Penyimpanan penuh. Ekspor backup dulu.')}}
 export function folder(id){return S.folders.find(function(f){return f.id===id})}
+export function premigData(){try{return localStorage.getItem(PREMIG_KEY)}catch(e){return null}}
 
 /* migrasi sekali saja, ditandai S.schema. Data asli disalin dulu sebelum ditimpa. */
 export function migrate(){
