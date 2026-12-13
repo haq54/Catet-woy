@@ -1,53 +1,89 @@
-/* Tombol back bawaan HP.
-   - Setiap layar bertingkat (editor, dialog, Pengaturan, folder terbuka) memakai satu entri riwayat,
-     jadi back menutup layar paling atas dulu.
-   - Entri paling bawah adalah "titik keluar": back dari halaman awal tiba di sana dan memunculkan
-     pertanyaan keluar. Aplikasi web tidak bisa menutup dirinya sendiri, jadi keluar yang sebenarnya
-     tetap lewat back sekali lagi.
-   Cara pakai: openLayer(nama, fungsiTutupTampilan) saat layar dibuka; closeLayer(nama) saat ditutup lewat tombol di layar. */
+/* Tombol back bawaan HP, berbasis kedalaman layar.
+   Kedalaman 0 = pintu keluar (dialog konfirmasi tampil; back berikutnya keluar aplikasi)
+   Kedalaman 1 = halaman utama "Semua"
+   Kedalaman 2+ = satu per langkah folderHistory, lalu satu per layar/modal (Pengaturan, editor, dialog)
+   Satu-satunya sumber kebenaran: navTarget(). navSync() menyamakan riwayat browser dengannya.
+   Cara pakai: openLayer(nama, fungsiTutupTampilan) saat layar dibuka; closeLayer(nama) saat ditutup. */
 var stack=[];
-var noop=function(){};
-export function hasLayers(){return stack.some(function(l){return !l.dead})}
-export function hasLayer(name){return stack.some(function(l){return l.name===name&&!l.dead})}
+export const folderHistory=[];
+var folderBack=function(){return false};
+var exit=null,navDalam=0,navLewat=false,queued=false,ready=false;
+
+export function setFolderBack(fn){folderBack=fn}
+export function hasLayers(){return stack.length>0}
+export function hasLayer(name){return stack.some(function(l){return l.name===name})}
 export function openLayer(name,closeUi){
   if(hasLayer(name))return;
-  stack.push({name:name,close:closeUi,dead:false});
-  try{history.pushState({cw:stack.length},'')}catch(e){}
+  stack.push({name:name,close:closeUi});
+  navSchedule();
 }
 export function closeLayer(name){
-  var i=-1;stack.forEach(function(l,k){if(l.name===name&&!l.dead)i=k});
-  if(i<0)return;
-  if(i===stack.length-1){stack.pop();try{history.go(-1)}catch(e){}return}
-  /* layar ini ada di bawah layar lain: entri riwayatnya dibiarkan dan dilewati nanti */
-  stack[i].dead=true;stack[i].close=noop;
+  for(var i=stack.length-1;i>=0;i--){
+    if(stack[i].name===name){stack.splice(i,1);navSchedule();return}
+  }
 }
-export function goBack(){if(hasLayers())history.back()}
-/* dari titik keluar kembali ke dasar aplikasi (pilihan "Tetap di sini") */
-export function stayInApp(){try{history.pushState({cw:0},'')}catch(e){}}
-/* pilihan "Keluar": coba tutup; kalau tidak diizinkan, back sekali lagi dari pengguna */
+
+function navTarget(){
+  if(exit&&exit.isOpen())return 0;
+  return 1+folderHistory.length+stack.length;
+}
+export function navSync(){
+  if(!ready||navLewat)return;
+  var t=navTarget();
+  try{
+    if(t>navDalam){
+      while(navDalam<t){history.pushState({cw:navDalam+1},'');navDalam++}
+    }else if(t<navDalam){
+      navLewat=true;
+      history.go(t-navDalam);
+      navDalam=t;
+    }
+  }catch(e){navLewat=false}
+}
+/* ditunda ke microtask: tutup lalu buka dalam satu aksi tidak mengutak-atik riwayat */
+export function navSchedule(){
+  if(queued)return;
+  queued=true;
+  Promise.resolve().then(function(){queued=false;navSync()});
+}
+/* mundur satu langkah tampilan */
+function backOne(){
+  if(stack.length){var l=stack.pop();try{l.close()}catch(e){}return}
+  if(folderBack())return;
+  if(exit)exit.show();
+}
+
+export function goBack(){
+  if(exit&&exit.isOpen()){stayInApp();return}
+  if(stack.length)history.back();
+}
+/* "Tetap di sini": tutup dialog, kembali ke kedalaman 1 */
+export function stayInApp(){
+  if(exit&&exit.isOpen())exit.hide();
+  navSync();
+}
+/* "Keluar": coba tutup; kalau tidak diizinkan, back sekali lagi */
 export function leaveApp(){
   try{window.close()}catch(e){}
   try{history.back()}catch(e){}
 }
-export function initNav(exit){
-  /* entri sekarang jadi titik keluar, lalu dasar aplikasi dipasang di atasnya
-     (juga membersihkan entri lama kalau halaman dimuat ulang di tengah layar terbuka) */
-  try{history.replaceState({cwBase:1},'');history.pushState({cw:0},'')}catch(e){}
-  window.addEventListener('popstate',function(){
-    var st=history.state;
-    if(st&&st.cwBase){
-      while(stack.length){var l0=stack.pop();try{l0.close()}catch(e){}}
-      if(exit)exit.show();
-      return;
-    }
-    if(exit&&exit.isOpen())exit.hide();
-    var n=(st&&st.cw)||0,closed=0,vis=false;
-    while(stack.length>n){var l=stack.pop();if(!l.dead)vis=true;closed++;try{l.close()}catch(e){}}
-    /* lewati layar "mati" di atas tumpukan, supaya tidak ada back yang terasa tidak berbuat apa-apa */
-    var skip=0;
-    while(stack.length&&stack[stack.length-1].dead){stack.pop();skip++}
-    if(skip)history.go(-skip);
-    else if(closed&&!vis)history.go(-1);
+export function initNav(exitUi){
+  exit=exitUi;
+  /* setelah muat ulang, lanjutkan dari kedalaman entri yang sedang aktif */
+  var st=history.state;
+  if(st&&typeof st.cw==='number')navDalam=st.cw;
+  else{navDalam=0;try{history.replaceState({cw:0},'')}catch(e){}}
+
+  window.addEventListener('popstate',function(e){
+    var n=(e.state&&e.state.cw)||0;
+    navDalam=n;
+    if(navLewat){navLewat=false;navSync();return}
+    if(n>0&&exit&&exit.isOpen())exit.hide();
+    for(var k=navTarget()-n;k>0;k--)backOne();
+    navSync();
   });
   document.addEventListener('keydown',function(e){if(e.key==='Escape')goBack()});
+  new MutationObserver(navSchedule).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','hidden','open']});
+  ready=true;
+  navSync();
 }
