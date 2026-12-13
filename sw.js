@@ -1,16 +1,19 @@
 /* Catet Woy service worker.
    Naikkan VERSION setiap kali ada berkas yang berubah, dan samakan daftar ASSETS
    dengan isi folder css/ dan js/. */
-var VERSION='v4';
+var VERSION='v5';
 var CACHE='catet-woy-'+VERSION;
 var ASSETS=[
   './',
   './index.html',
   './manifest.json',
-  './icon-180.png',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-maskable-512.png',
+  './manifest-light.json',
+  './icon-dark-180.png',
+  './icon-dark-192.png',
+  './icon-dark-512.png',
+  './icon-light-180.png',
+  './icon-light-192.png',
+  './icon-light-512.png',
   './css/base.css',
   './css/components.css',
   './css/editor.css',
