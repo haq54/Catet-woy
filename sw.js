@@ -1,18 +1,27 @@
 /* Catet Woy service worker.
    Naikkan VERSION setiap kali ada berkas yang berubah, dan samakan daftar ASSETS
    dengan isi folder css/ dan js/. */
-var VERSION='v3';
+var VERSION='v4';
 var CACHE='catet-woy-'+VERSION;
 var ASSETS=[
   './',
   './index.html',
+  './manifest.json',
+  './icons/icon-180.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
   './css/base.css',
   './css/components.css',
   './css/editor.css',
   './js/app.js',
+  './js/render.js',
+  './js/folders.js',
+  './js/folder-manager.js',
   './js/state.js',
   './js/model.js',
-  './js/utils.js'
+  './js/utils.js',
+  './js/version.js'
 ];
 
 self.addEventListener('install',function(e){
