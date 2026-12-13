@@ -2,6 +2,7 @@
    Tidak mengimpor render.js (menghindari siklus); fungsi render diberikan lewat initFolders(). */
 import {$,esc} from './utils.js';
 import {S,ui} from './state.js';
+import {openLayer,closeLayer} from './nav.js';
 var renderCb=function(){};
 
 function folderSig(){return S.folders.map(function(f){return [f.id,f.name,f.emoji,f.color].join('|')}).join('~')}
@@ -18,6 +19,15 @@ export function renderFolders(){
   [].forEach.call(box.children,function(el){el.setAttribute('aria-selected',el.dataset.f===ui.folder)});
   fxFolders();
   if(ui.recenter)requestAnimationFrame(doRecenter);
+  syncFolderLayer();
+}
+/* folder selain "Semua" = satu tingkat riwayat: back kembali ke "Semua" lebih dulu */
+function syncFolderLayer(){
+  if(ui.folder!=='all')openLayer('folder',backToAll);else closeLayer('folder');
+}
+function backToAll(){
+  ui.folder='all';ui.lock=true;clearTimeout(ui.lockT);ui.lockT=setTimeout(unlock,900);
+  renderCb();centerOn(ui.folder,true);
 }
 /* pulihkan posisi tengah; selama belum selesai, hasil geser otomatis diabaikan (ui.hold) */
 export function doRecenter(){

@@ -2,6 +2,7 @@ import {$,toast,copyText} from './utils.js';
 import {SCHEMA,normalizeNote,cleanPlan,progress} from './model.js';
 import {PREMIG_KEY,COLORS,save,folder,premigData,S} from './state.js';
 import {openLayer,closeLayer,initNav} from './nav.js';
+import {exitPrompt,initExitPrompt} from './exit-prompt.js';
 import {doRecenter,initFolders} from './folders.js';
 import {render,initRender} from './render.js';
 import {initPlanEditor} from './plan-editor.js';
@@ -13,7 +14,7 @@ import {initFolderManager} from './folder-manager.js';
 
 
 /* ---------- Events ---------- */
-initNav();initRender();initFolders(render);initFolderManager();initPlanEditor(openPaste);initPasteList();initEditor();
+initExitPrompt();initNav(exitPrompt);initRender();initFolders(render);initFolderManager();initPlanEditor(openPaste);initPasteList();initEditor();
 $('list').addEventListener('click',function(e){
   var t=e.target.closest('[data-tick]');
   if(t){e.stopPropagation();var n=S.notes.find(function(x){return x.id===t.dataset.tick});if(n){if(progress(n).has){toast('Selesai otomatis saat semua checklist tercentang');return}n.done=!n.done;n.updated=Date.now();save();render();toast(n.done?'Target tuntas':'Dibuka kembali')}return}
