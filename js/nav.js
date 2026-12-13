@@ -1,14 +1,15 @@
-/* Tombol back bawaan HP.
-   Browser mengabaikan entri riwayat yang dibuat tanpa ketukan (geser tidak dihitung ketukan).
-   Karena itu riwayat browser hanya dipakai sebagai CADANGAN: setiap ketukan, entrinya diisi penuh.
-   Urutan back ditentukan aplikasi sendiri, satu tekan = satu langkah:
+/* Tombol back bawaan HP. Urutan back ditentukan aplikasi sendiri, satu tekan = satu langkah:
      modal/Pengaturan -> folder sebelumnya -> "Semua" -> dialog keluar -> keluar.
+   Cara utama (Chrome, PWA, APK): CloseWatcher menerima tombol back langsung, tanpa riwayat browser,
+   jadi tetap jalan walau folder hanya digeser dan layar belum pernah diketuk.
+   Cadangan (browser tanpa CloseWatcher): entri riwayat diisi penuh setiap ada ketukan.
    Cara pakai: openLayer(nama, fungsiTutupTampilan) saat layar dibuka; closeLayer(nama) saat ditutup. */
 var CADANGAN=25;
 var stack=[];
 export const folderHistory=[];
 var folderBack=function(){return false};
 var exit=null,pos=0,lewat=false;
+var pakaiCW='CloseWatcher' in window,watcher=null;
 
 export function setFolderBack(fn){folderBack=fn}
 export function hasLayers(){return stack.length>0}
@@ -30,6 +31,13 @@ function isi(sampai){
   try{while(pos<sampai){history.pushState({cw:pos+1},'');pos++}}catch(e){}
 }
 function exitOpen(){return !!(exit&&exit.isOpen())}
+/* pasang penangkap back. Hanya satu: jatah tanpa ketukan memang cuma satu, dan dibuat ulang setelah terpakai.
+   Saat dialog keluar tampil tidak dipasang, supaya back berikutnya langsung keluar. */
+function jaga(){
+  if(!pakaiCW||watcher||exitOpen())return;
+  try{watcher=new window.CloseWatcher()}catch(e){return}
+  watcher.onclose=function(){watcher=null;backOne();jaga()};
+}
 /* mundur satu langkah tampilan */
 function backOne(){
   if(stack.length){var l=stack.pop();try{l.close()}catch(e){}return}
@@ -47,7 +55,7 @@ export function goBack(){
 /* "Tetap di sini" (dipanggil dari ketukan) */
 export function stayInApp(){
   if(exitOpen())exit.hide();
-  isi(CADANGAN);
+  if(pakaiCW)jaga();else isi(CADANGAN);
 }
 /* "Keluar": coba tutup; kalau tidak diizinkan, back sekali lagi */
 export function leaveApp(){
@@ -60,6 +68,14 @@ export function initNav(exitUi){
   var st=history.state;
   if(st&&typeof st.cw==='number')pos=st.cw;
   else try{history.replaceState({cw:0},'')}catch(e){}
+
+  if(pakaiCW){
+    if(pos>0)history.go(-pos); /* sisa entri cara lama setelah muat ulang */
+    /* Esc di keyboard sudah ditangani CloseWatcher; hanya dialog keluar yang perlu ditutup sendiri */
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&exitOpen()){e.preventDefault();stayInApp()}});
+    jaga();
+    return;
+  }
 
   window.addEventListener('popstate',function(e){
     var n=(e.state&&e.state.cw)||0,mundur=n<pos;
