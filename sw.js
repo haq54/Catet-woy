@@ -1,7 +1,7 @@
 /* Catet Woy service worker.
    Naikkan VERSION setiap kali ada berkas yang berubah, dan samakan daftar ASSETS
    dengan isi folder css/ dan js/. */
-var VERSION='v2';
+var VERSION='v3';
 var CACHE='catet-woy-'+VERSION;
 var ASSETS=[
   './',
@@ -9,7 +9,10 @@ var ASSETS=[
   './css/base.css',
   './css/components.css',
   './css/editor.css',
-  './js/app.js'
+  './js/app.js',
+  './js/state.js',
+  './js/model.js',
+  './js/utils.js'
 ];
 
 self.addEventListener('install',function(e){

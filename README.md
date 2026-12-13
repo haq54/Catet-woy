@@ -6,7 +6,7 @@ Catatan ringan, offline, dan rapi. Satu halaman, tanpa build step.
 
 - `index.html` kerangka halaman
 - `css/` gaya (base, components, editor)
-- `js/` kode aplikasi (ES module)
+- `js/` kode aplikasi (ES module): `utils.js` (alat kecil), `model.js` (aturan catatan), `state.js` (penyimpanan, `S`, `ui`), `app.js` (sisanya, dipecah bertahap)
 - `sw.js` service worker (offline)
 
 ## Menjalankan secara lokal
