@@ -1,66 +1,53 @@
-/* Tombol back bawaan HP, berbasis kedalaman layar.
-   Kedalaman 0 = pintu keluar (dialog konfirmasi tampil; back berikutnya keluar aplikasi)
-   Kedalaman 1 = halaman utama "Semua"
-   Kedalaman 2+ = satu per langkah folderHistory, lalu satu per layar/modal (Pengaturan, editor, dialog)
-   Satu-satunya sumber kebenaran: navTarget(). navSync() menyamakan riwayat browser dengannya.
+/* Tombol back bawaan HP.
+   Browser mengabaikan entri riwayat yang dibuat tanpa ketukan (geser tidak dihitung ketukan).
+   Karena itu riwayat browser hanya dipakai sebagai CADANGAN: setiap ketukan, entrinya diisi penuh.
+   Urutan back ditentukan aplikasi sendiri, satu tekan = satu langkah:
+     modal/Pengaturan -> folder sebelumnya -> "Semua" -> dialog keluar -> keluar.
    Cara pakai: openLayer(nama, fungsiTutupTampilan) saat layar dibuka; closeLayer(nama) saat ditutup. */
+var CADANGAN=25;
 var stack=[];
 export const folderHistory=[];
 var folderBack=function(){return false};
-var exit=null,navDalam=0,navLewat=false,queued=false,ready=false;
+var exit=null,pos=0,lewat=false;
 
 export function setFolderBack(fn){folderBack=fn}
 export function hasLayers(){return stack.length>0}
 export function hasLayer(name){return stack.some(function(l){return l.name===name})}
 export function openLayer(name,closeUi){
-  if(hasLayer(name))return;
-  stack.push({name:name,close:closeUi});
-  navSchedule();
+  if(!hasLayer(name))stack.push({name:name,close:closeUi});
 }
 export function closeLayer(name){
   for(var i=stack.length-1;i>=0;i--){
-    if(stack[i].name===name){stack.splice(i,1);navSchedule();return}
+    if(stack[i].name===name){stack.splice(i,1);return}
   }
 }
+/* dipanggil folders.js; riwayat browser tidak lagi mengikuti keadaan layar, jadi tidak ada yang dikerjakan */
+export function navSync(){}
+export function navSchedule(){}
 
-function navTarget(){
-  if(exit&&exit.isOpen())return 0;
-  return 1+folderHistory.length+stack.length;
+function isi(sampai){
+  if(lewat)return;
+  try{while(pos<sampai){history.pushState({cw:pos+1},'');pos++}}catch(e){}
 }
-export function navSync(){
-  if(!ready||navLewat)return;
-  var t=navTarget();
-  try{
-    if(t>navDalam){
-      while(navDalam<t){history.pushState({cw:navDalam+1},'');navDalam++}
-    }else if(t<navDalam){
-      navLewat=true;
-      history.go(t-navDalam);
-      navDalam=t;
-    }
-  }catch(e){navLewat=false}
-}
-/* ditunda ke microtask: tutup lalu buka dalam satu aksi tidak mengutak-atik riwayat */
-export function navSchedule(){
-  if(queued)return;
-  queued=true;
-  Promise.resolve().then(function(){queued=false;navSync()});
-}
+function exitOpen(){return !!(exit&&exit.isOpen())}
 /* mundur satu langkah tampilan */
 function backOne(){
   if(stack.length){var l=stack.pop();try{l.close()}catch(e){}return}
   if(folderBack())return;
-  if(exit)exit.show();
+  if(!exit)return;
+  exit.show();
+  /* habiskan cadangan, supaya back berikutnya langsung keluar */
+  if(pos>0){lewat=true;history.go(-pos)}
 }
 
 export function goBack(){
-  if(exit&&exit.isOpen()){stayInApp();return}
-  if(stack.length)history.back();
+  if(exitOpen())stayInApp();
+  else if(stack.length)backOne();
 }
-/* "Tetap di sini": tutup dialog, kembali ke kedalaman 1 */
+/* "Tetap di sini" (dipanggil dari ketukan) */
 export function stayInApp(){
-  if(exit&&exit.isOpen())exit.hide();
-  navSync();
+  if(exitOpen())exit.hide();
+  isi(CADANGAN);
 }
 /* "Keluar": coba tutup; kalau tidak diizinkan, back sekali lagi */
 export function leaveApp(){
@@ -69,21 +56,24 @@ export function leaveApp(){
 }
 export function initNav(exitUi){
   exit=exitUi;
-  /* setelah muat ulang, lanjutkan dari kedalaman entri yang sedang aktif */
+  try{history.scrollRestoration='manual'}catch(e){}
   var st=history.state;
-  if(st&&typeof st.cw==='number')navDalam=st.cw;
-  else{navDalam=0;try{history.replaceState({cw:0},'')}catch(e){}}
+  if(st&&typeof st.cw==='number')pos=st.cw;
+  else try{history.replaceState({cw:0},'')}catch(e){}
 
   window.addEventListener('popstate',function(e){
-    var n=(e.state&&e.state.cw)||0;
-    navDalam=n;
-    if(navLewat){navLewat=false;navSync();return}
-    if(n>0&&exit&&exit.isOpen())exit.hide();
-    for(var k=navTarget()-n;k>0;k--)backOne();
-    navSync();
+    var n=(e.state&&e.state.cw)||0,mundur=n<pos;
+    pos=n;
+    if(lewat){lewat=false;return}
+    if(!mundur)return;
+    if(exitOpen()){if(pos>0)history.go(-pos);return}
+    backOne();
   });
+  function ketuk(e){
+    if(e.isTrusted&&e.key!=='Escape'&&!exitOpen())isi(CADANGAN);
+  }
+  window.addEventListener('click',ketuk,true);
+  window.addEventListener('keydown',ketuk,true);
   document.addEventListener('keydown',function(e){if(e.key==='Escape')goBack()});
-  new MutationObserver(navSchedule).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','hidden','open']});
-  ready=true;
-  navSync();
+  isi(1);
 }
