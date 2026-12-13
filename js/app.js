@@ -1,120 +1,8 @@
+import {$,uid,esc,toast,copyText} from './utils.js';
+import {SCHEMA,STAGE1,typeOf,toStages,toFlat,normalizeNote,cleanPlan,progress,stageProgress,isDone,statusOf,isLate} from './model.js';
+import {PREMIG_KEY,COLORS,save,folder,S,ui} from './state.js';
 (function(){
 'use strict';
-var KEY='catetwoy.v1';
-var PREMIG_KEY=KEY+'.pra-jenis';
-var SCHEMA=3;
-var STAGE1='Tahap 1';
-var COLORS=['#E8A94B','#7FB5FF','#B79CFF','#6FCF97','#FF8FA3','#5CD6D0','#F2C94C','#FF9F6B'];
-var DEF_FOLDERS=[
-  {id:'ide',name:'Ide',emoji:'💡',color:'#E8A94B'},
-  {id:'tugas',name:'Tugas',emoji:'✅',color:'#6FCF97'},
-  {id:'prompt',name:'Prompt',emoji:'✨',color:'#B79CFF'}
-];
-var S=load();
-migrate();
-var ui={folder:'all',mode:'all',q:'',cur:null,col:{},pasteKey:null,fsig:'',recenter:true,hold:true,lock:false,down:false,editFolder:null,color:COLORS[0]};
-var $=function(i){return document.getElementById(i)};
-
-function load(){
-  try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.notes)&&Array.isArray(d.folders))return d}catch(e){}
-  return {schema:SCHEMA,notes:[],folders:JSON.parse(JSON.stringify(DEF_FOLDERS))};
-}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Penyimpanan penuh. Ekspor backup dulu.')}}
-function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
-function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function folder(id){return S.folders.find(function(f){return f.id===id})}
-
-/* ---------- Sistem Target: model, progres, status ----------
-   note.type: 'note' (Biasa) | 'target' | 'chain' (Berantai).
-   note.goal tetap disimpan (= type bukan 'note') supaya backup lama dan baru saling terbaca.
-   note.plan (opsional): {deadline:ms|null, items:[{id,text,done}], stages:[{id,title,items:[...]}]}
-   Target memakai items, Berantai memakai stages. Pada Biasa, plan disimpan tapi tidak ditampilkan. */
-function typeOf(n){
-  if(!n.goal)return 'note';
-  var st=n.plan&&n.plan.stages;
-  return (st&&st.length)||n.type==='chain'?'chain':'target';
-}
-/* pindahkan pekerjaan langsung ke tahap pertama (dibuat kalau belum ada), di urutan paling atas */
-function toStages(p){
-  if(!p||!p.items||!p.items.length)return;
-  if(!p.stages.length)p.stages.push({id:uid(),title:STAGE1,items:[]});
-  p.stages[0].items=p.items.concat(p.stages[0].items);
-  p.items=[];
-}
-/* lebur semua tahapan jadi satu daftar sesuai urutan */
-function toFlat(p){
-  if(!p||!p.stages||!p.stages.length)return;
-  p.stages.forEach(function(s){p.items=p.items.concat(s.items)});
-  p.stages=[];
-}
-/* aman dijalankan berulang; tidak mengubah 'updated' dan tidak membuang apa pun */
-function normalizeNote(n){
-  if(n.plan){
-    if(!Array.isArray(n.plan.items))n.plan.items=[];
-    if(!Array.isArray(n.plan.stages))n.plan.stages=[];
-    n.plan.stages.forEach(function(s){if(!Array.isArray(s.items))s.items=[]});
-  }
-  n.type=typeOf(n);n.goal=n.type!=='note';
-  if(n.type==='chain')toStages(n.plan);
-  return n;
-}
-/* migrasi sekali saja, ditandai S.schema. Data asli disalin dulu sebelum ditimpa. */
-function migrate(){
-  if(S.schema>=SCHEMA)return;
-  try{
-    var raw=localStorage.getItem(KEY);
-    if(raw&&S.notes.length&&!localStorage.getItem(PREMIG_KEY))localStorage.setItem(PREMIG_KEY,raw);
-  }catch(e){}
-  S.notes.forEach(function(n){if(n)normalizeNote(n)});
-  S.schema=SCHEMA;
-  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
-}
-function cleanItems(a){
-  return (Array.isArray(a)?a:[]).filter(function(x){return x&&x.id}).map(function(x){
-    return Object.assign({},x,{id:String(x.id),text:String(x.text||'').slice(0,200),done:!!x.done})});
-}
-function cleanPlan(p){
-  if(!p||typeof p!=='object')return null;
-  var st=(Array.isArray(p.stages)?p.stages:[]).filter(function(s){return s&&s.id}).map(function(s){
-    return Object.assign({},s,{id:String(s.id),title:String(s.title||'').slice(0,80),items:cleanItems(s.items)})});
-  var dl=+p.deadline;
-  return Object.assign({},p,{deadline:dl>0?dl:null,items:cleanItems(p.items),stages:st});
-}
-function countItems(items){
-  var d=0;items.forEach(function(i){if(i.done)d++});
-  return {total:items.length,done:d,pct:items.length?Math.round(d/items.length*100):0};
-}
-/* progres keseluruhan: semua pekerjaan di target + semua tahapan, bobot sama.
-   Tahapan tanpa pekerjaan tidak ikut dihitung. */
-function progress(n){
-  var p=n&&n.goal&&n.plan,all=[];
-  if(p){all=all.concat(p.items||[]);(p.stages||[]).forEach(function(s){all=all.concat(s.items||[])})}
-  var r=countItems(all);r.has=r.total>0;return r;
-}
-function stageProgress(s){var r=countItems(s.items||[]);r.has=r.total>0;return r}
-/* Target ber-checklist: selesai = semua tercentang. Tanpa checklist: pakai done manual. */
-function isDone(n){
-  if(!n||!n.goal)return false;
-  var pr=progress(n);
-  return pr.has?pr.done===pr.total:!!n.done;
-}
-/* status turunan (tidak disimpan): belum | proses | selesai */
-function statusOf(n){
-  if(!n||!n.goal)return null;
-  if(isDone(n))return 'selesai';
-  return progress(n).done>0?'proses':'belum';
-}
-/* terlambat = penanda tambahan, bukan status: deadline lewat dan belum selesai */
-function isLate(n){
-  return !!(n&&n.goal&&n.plan&&n.plan.deadline&&!isDone(n)&&n.plan.deadline<Date.now());
-}
-function toast(m){var t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove('on')},2000)}
-function copyText(txt){
-  if(!txt){toast('Catatan masih kosong');return}
-  var ok=function(){toast('Tersalin')};
-  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(txt).then(ok,fb)}else fb();
-  function fb(){var a=document.createElement('textarea');a.value=txt;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){toast('Gagal menyalin')}a.remove()}
-}
 
 /* ---------- Indikator target di kartu ---------- */
 function planText(n){
@@ -251,7 +139,7 @@ function render(){
 }
 
 /* ---------- Editor: rencana target (deadline, pekerjaan, tahapan) ---------- */
-var APP_BUILD='2026-12-12 · Modular tahap 2 (CSS eksternal)';
+var APP_BUILD='2026-12-12 · Modular tahap 3a (utils, model, state)';
 function premigData(){try{return localStorage.getItem(PREMIG_KEY)}catch(e){return null}}
 function pad2(n){return (n<10?'0':'')+n}
 function ensurePlan(){if(!ui.cur.plan)ui.cur.plan={deadline:null,items:[],stages:[]};return ui.cur.plan}
