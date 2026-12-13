@@ -354,7 +354,7 @@ window.addEventListener('pagehide',function(){if(ui.cur){flushPending();var c=ui
   if(c.title||c.body.trim()||c.plan){var i=S.notes.findIndex(function(x){return x.id===c.id});c.updated=Date.now();delete c.isNew;if(i>=0)S.notes[i]=c;else S.notes.push(c);save()}}});
 
 /* ---------- PWA ---------- */
-/* Manifest dan ikon kini berkas sungguhan: manifest.json dan icons/ (dirujuk dari index.html). */
+/* Manifest dan ikon kini berkas sungguhan: manifest.json dan icon-*.png (dirujuk dari index.html). */
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){
   window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){})});
 }
