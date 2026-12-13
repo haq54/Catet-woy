@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="css/editor.css">
 <link rel="modulepreload" href="js/app.js">
 <link rel="modulepreload" href="js/nav.js">
+<link rel="modulepreload" href="js/exit-prompt.js">
 <link rel="modulepreload" href="js/render.js">
 <link rel="modulepreload" href="js/folders.js">
 <link rel="modulepreload" href="js/plan-editor.js">
@@ -143,6 +144,16 @@ if(location.protocol==='file:'){document.addEventListener('DOMContentLoaded',fun
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
       <button class="btn" id="pmx">Batal</button>
       <button class="btn pri" id="pmok">Tambahkan</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="xm" role="dialog" aria-modal="true" aria-labelledby="xmt">
+  <div class="panel">
+    <h2 id="xmt">Keluar dari Catet Woy?</h2>
+    <div class="sub" id="xmsub">Tekan back sekali lagi untuk keluar, atau tetap di sini.</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button class="btn" id="xmleave">Keluar</button>
+      <button class="btn pri" id="xmstay">Tetap di sini</button>
     </div>
   </div>
 </div>
