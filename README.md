@@ -6,7 +6,7 @@ Catatan ringan, offline, dan rapi. Satu halaman, tanpa build step.
 
 - `index.html` kerangka halaman
 - `css/` gaya (base, components, editor)
-- `js/` kode aplikasi (ES module): `utils.js`, `model.js`, `state.js`, `version.js`, `folders.js`, `render.js`, `folder-manager.js`, dan `app.js` (sisanya, dipecah bertahap)
+- `js/` kode aplikasi (ES module): `utils`, `model`, `state`, `version`, `nav` (tombol back HP), `folders`, `render`, `plan-editor`, `paste-list`, `editor`, `folder-manager`, dan `app` (sisanya, dipecah bertahap)
 - `manifest.json`, `manifest-light.json`, dan `icon-dark-*.png` / `icon-light-*.png`: pemasangan sebagai aplikasi (PWA); ikon mengikuti mode terang/gelap perangkat
 - `sw.js` service worker (offline)
 
