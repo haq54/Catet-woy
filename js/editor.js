@@ -59,11 +59,27 @@ function simpanDraf(){
   if(c.title||c.body.trim()||c.plan||!ui.cur.isNew)tulis(c);
 }
 
+/* bar "Urungkan" setelah catatan dihapus, tampil 6 detik */
+var barUrung=null,urungT=0;
+function tutupUrung(){clearTimeout(urungT);barUrung.classList.remove('on');barUrung.style.pointerEvents='none';barUrung.style.visibility='hidden'}
+function tawarkanUrung(n,i){
+  if(!barUrung){barUrung=document.createElement('button');barUrung.className='toast';barUrung.style.whiteSpace='nowrap';document.body.appendChild(barUrung)}
+  barUrung.innerHTML='Catatan dihapus · <b>Urungkan</b>';
+  barUrung.classList.add('on');barUrung.style.pointerEvents='auto';barUrung.style.visibility='visible';
+  clearTimeout(urungT);urungT=setTimeout(tutupUrung,6000);
+  barUrung.onclick=function(){
+    tutupUrung();sinkron();
+    if(S.notes.some(function(x){return x.id===n.id}))return;
+    if(n.folder&&!folder(n.folder))n.folder='';
+    S.notes.splice(Math.min(i,S.notes.length),0,n);save();render();
+  };
+}
 export function openEditor(id){
   sinkron();
   var n=id?S.notes.find(function(x){return x.id===id}):null;
   if(!n){
-    n={id:uid(),title:'',body:'',folder:(ui.folder!=='all'?ui.folder:''),type:'note',goal:false,done:false,created:Date.now(),updated:Date.now(),isNew:true};
+    var jenis=ui.mode!=='all'?ui.mode:'note'; /* ikut filter yang aktif */
+    n={id:uid(),title:'',body:'',folder:(ui.folder!=='all'?ui.folder:''),type:jenis,goal:jenis!=='note',done:false,created:Date.now(),updated:Date.now(),isNew:true};
   }
   ui.cur=normalizeNote(JSON.parse(JSON.stringify(n)));
   /* tahapan yang sudah tuntas otomatis terlipat saat editor dibuka */
@@ -121,7 +137,8 @@ export function initEditor(){
   $('edel').addEventListener('click',function(){
     if(!confirm('Hapus catatan ini?'))return;
     sinkron();
-    var i=S.notes.findIndex(function(x){return x.id===ui.cur.id});if(i>=0)S.notes.splice(i,1);save();closeEditor(false);toast('Catatan dihapus');
+    flushPending();var c=bacaEditor();tidyPlan(c);delete c.isNew; /* yang dikembalikan: isi terakhir di layar */
+    var i=S.notes.findIndex(function(x){return x.id===c.id});if(i>=0)S.notes.splice(i,1);save();closeEditor(false);tawarkanUrung(c,Math.max(i,0));
   });
   $('eb').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.max(this.scrollHeight,window.innerHeight*.42)+'px'});
   window.addEventListener('pagehide',simpanDraf);
