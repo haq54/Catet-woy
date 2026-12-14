@@ -1,2 +1,2 @@
 /* Teks versi yang tampil di Pengaturan. Naikkan setiap rilis, bersama VERSION di sw.js. */
-export const APP_BUILD='2026-12-13 · perbaikan back folder';
+export const APP_BUILD='2026-12-14 · pengaman data';
