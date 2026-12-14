@@ -1,2 +1,2 @@
 /* Teks versi yang tampil di Pengaturan. Naikkan setiap rilis, bersama VERSION di sw.js. */
-export const APP_BUILD='2026-12-14 · pengaman data';
+export const APP_BUILD='2026-12-14 · urungkan hapus';
