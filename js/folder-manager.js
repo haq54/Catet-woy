@@ -34,7 +34,7 @@ export function initFolderManager(){
   $('fsave').addEventListener('click',function(){
     var name=$('fn').value.trim(),emoji=$('fe').value.trim()||'📁';
     if(!name){toast('Isi nama folder dulu');$('fn').focus();return}
-    if(ui.editFolder){var f=folder(ui.editFolder);f.name=name;f.emoji=emoji;f.color=ui.color;toast('Folder diperbarui')}
+if(ui.editFolder&&folder(ui.editFolder)){var f=folder(ui.editFolder);f.name=name;f.emoji=emoji;f.color=ui.color;toast('Folder diperbarui')}
     else{S.folders.push({id:uid(),name:name,emoji:emoji,color:ui.color});toast('Folder ditambahkan')}
     ui.editFolder=null;save();resetFForm();renderFList();render();
   });
