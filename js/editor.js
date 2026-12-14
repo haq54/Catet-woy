@@ -1,12 +1,66 @@
 /* Editor catatan: buka, ubah jenis, tutup dan simpan. */
 import {$,uid,esc,toast,copyText} from './utils.js';
 import {STAGE1,typeOf,toStages,toFlat,normalizeNote,stageProgress} from './model.js';
-import {save,folder,S,ui} from './state.js';
+import {save,sinkron,folder,S,ui} from './state.js';
 import {openLayer,closeLayer} from './nav.js';
 import {render} from './render.js';
 import {renderPlan,growAll,flushPending,tidyPlan} from './plan-editor.js';
 
+/* isi editor saat dibuka atau terakhir disimpan, untuk tahu siapa yang mengubah catatan */
+var dasar='';
+function salin(x){return JSON.parse(JSON.stringify(x))}
+function sidik(n){
+  var c=salin(n);tidyPlan(c);
+  return JSON.stringify([String(c.title||'').trim(),String(c.body||'').replace(/\r\n?/g,'\n'),c.folder||'',typeOf(c),!!(c.goal&&c.done),c.plan||null]);
+}
+/* salinan catatan sesuai isi layar; ui.cur tidak diubah */
+function bacaEditor(){
+  var c=salin(ui.cur);c.title=$('et').value.trim();c.body=$('eb').value;
+  return c;
+}
+/* pekerjaan yang sudah diketik tapi belum ditambahkan ikut masuk ke draf */
+function ikutkanKetikan(c){
+  [].forEach.call($('eplan').querySelectorAll('[data-add]'),function(inp){
+    var t=inp.value.trim(),k=inp.dataset.add;if(!t)return;
+    if(!c.plan)c.plan={deadline:null,items:[],stages:[]};
+    var st=c.plan.stages.filter(function(x){return x.id===k})[0],l=k==='root'?c.plan.items:st&&st.items;
+    if(l)l.push({id:uid(),text:t.slice(0,200),done:false});
+  });
+}
+function tulis(c){
+  sinkron();
+  tidyPlan(c);
+  if(c.folder&&!folder(c.folder))c.folder='';
+  var milik=sidik(c),baru=!!ui.cur.isNew;
+  if(!baru&&milik===dasar)return; /* tidak diubah di sini: biarkan versi yang tersimpan */
+  var idx=S.notes.findIndex(function(x){return x.id===c.id}),lama=idx>=0?S.notes[idx]:null;
+  var sidikLama=lama?sidik(lama):null,diubahLain=!!lama&&!baru&&sidikLama!==dasar;
+  if(!c.title&&!c.body.trim()&&!c.plan){
+    if(lama&&!diubahLain){S.notes.splice(idx,1);save()}
+    return;
+  }
+  if(diubahLain&&sidikLama!==milik){
+    /* diubah di dua tempat: simpan dua-duanya */
+    c.id=uid();c.title=((c.title||'Tanpa judul')+' (salinan)').slice(0,120);idx=-1;
+    toast('Catatan ini juga diubah di jendela lain. Disimpan sebagai salinan.');
+  }
+  if(idx<0||sidikLama!==milik)c.updated=Date.now();
+  delete c.isNew;
+  if(idx>=0)S.notes[idx]=c;else S.notes.push(c);
+  if(save()){
+    delete ui.cur.isNew;ui.cur.id=c.id;ui.cur.updated=c.updated;$('et').value=c.title;
+    dasar=sidik(c);
+  }
+}
+/* aplikasi ditinggal atau ditutup saat editor terbuka */
+function simpanDraf(){
+  if(!ui.cur)return;
+  var c=bacaEditor();ikutkanKetikan(c);tidyPlan(c);
+  if(c.title||c.body.trim()||c.plan||!ui.cur.isNew)tulis(c);
+}
+
 export function openEditor(id){
+  sinkron();
   var n=id?S.notes.find(function(x){return x.id===id}):null;
   if(!n){
     n={id:uid(),title:'',body:'',folder:(ui.folder!=='all'?ui.folder:''),type:'note',goal:false,done:false,created:Date.now(),updated:Date.now(),isNew:true};
@@ -19,6 +73,7 @@ export function openEditor(id){
   $('emeta').textContent=n.isNew?'':'Diubah '+new Date(n.updated).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
   $('edel').style.display=n.isNew?'none':'';
   $('ed').classList.add('on');document.body.style.overflow='hidden';growAll();
+  dasar=sidik(bacaEditor());
   openLayer('editor',function(){closeEditor(true)});
   if(n.isNew)setTimeout(function(){$('et').focus()},50);
 }
@@ -50,21 +105,9 @@ function renderEdFolders(){
   $('efold').innerHTML=h;
 }
 function closeEditor(keep){
-  var c=ui.cur;if(!c)return;
+  if(!ui.cur)return;
   flushPending();
-  c.title=$('et').value.trim();c.body=$('eb').value;tidyPlan(c);
-  var idx=S.notes.findIndex(function(x){return x.id===c.id});
-  if(keep!==false){
-    if(!c.title&&!c.body.trim()&&!c.plan){if(idx>=0)S.notes.splice(idx,1)}
-    else{
-      var old=idx>=0?S.notes[idx]:null;
-      var changed=!old||old.title!==c.title||old.body!==c.body||old.folder!==c.folder||old.goal!==c.goal||typeOf(old)!==c.type||JSON.stringify(old.plan||null)!==JSON.stringify(c.plan||null);
-      if(changed)c.updated=Date.now();
-      delete c.isNew;
-      if(idx>=0)S.notes[idx]=c;else S.notes.push(c);
-    }
-    save();
-  }
+  if(keep!==false)tulis(bacaEditor());
   ui.cur=null;$('ed').classList.remove('on');document.body.style.overflow='';render();
   closeLayer('editor');
 }
@@ -77,9 +120,10 @@ export function initEditor(){
   $('ecopy').addEventListener('click',function(){copyText($('eb').value||$('et').value)});
   $('edel').addEventListener('click',function(){
     if(!confirm('Hapus catatan ini?'))return;
+    sinkron();
     var i=S.notes.findIndex(function(x){return x.id===ui.cur.id});if(i>=0)S.notes.splice(i,1);save();closeEditor(false);toast('Catatan dihapus');
   });
   $('eb').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.max(this.scrollHeight,window.innerHeight*.42)+'px'});
-  window.addEventListener('pagehide',function(){if(ui.cur){flushPending();var c=ui.cur;c.title=$('et').value.trim();c.body=$('eb').value;tidyPlan(c);/* draft aman: simpan jika ada isi */
-    if(c.title||c.body.trim()||c.plan){var i=S.notes.findIndex(function(x){return x.id===c.id});c.updated=Date.now();delete c.isNew;if(i>=0)S.notes[i]=c;else S.notes.push(c);save()}}});
+  window.addEventListener('pagehide',simpanDraf);
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')simpanDraf()});
 }

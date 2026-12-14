@@ -1,6 +1,6 @@
 import {$,toast,copyText} from './utils.js';
 import {SCHEMA,normalizeNote,cleanPlan,progress} from './model.js';
-import {PREMIG_KEY,COLORS,save,folder,premigData,S} from './state.js';
+import {KEY,PREMIG_KEY,COLORS,save,folder,premigData,sinkron,rusakData,buangRusak,S} from './state.js';
 import {openLayer,closeLayer,initNav} from './nav.js';
 import {exitPrompt,initExitPrompt} from './exit-prompt.js';
 import {doRecenter,initFolders} from './folders.js';
@@ -80,7 +80,7 @@ $('file').addEventListener('change',function(e){
 $('wipe').addEventListener('click',function(){
   if(!confirm('Hapus SEMUA catatan? Tindakan ini tidak bisa dibatalkan.'))return;
   if(!confirm('Yakin? Pastikan sudah ekspor backup.'))return;
-  S.notes=[];save();try{localStorage.removeItem(PREMIG_KEY)}catch(e){}render();toast('Semua catatan dihapus');
+  S.notes=[];buangRusak();save();try{localStorage.removeItem(PREMIG_KEY)}catch(e){}$('rusak').hidden=true;render();toast('Semua catatan dihapus');
 });
 
 /* ---------- PWA ---------- */
@@ -89,5 +89,13 @@ if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){
   window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){})});
 }
 
+/* ---------- Keamanan data ---------- */
+window.addEventListener('storage',function(e){if(e.key===KEY&&sinkron())render()});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&sinkron())render()});
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
+$('rusakb').addEventListener('click',function(){var raw=rusakData();if(raw!==null)download(raw,'catet-woy-data-rusak.json')});
+$('rusak').hidden=rusakData()===null;
+
 render();
+if(rusakData()!==null)toast('Ada data yang gagal dibaca. Buka Pengaturan.');
 })();
