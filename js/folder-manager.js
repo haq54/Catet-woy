@@ -3,6 +3,7 @@ import {$,uid,esc,toast} from './utils.js';
 import {COLORS,save,folder,S,ui} from './state.js';
 import {render} from './render.js';
 import {openLayer,closeLayer} from './nav.js';
+import {tanya} from './exit-prompt.js';
 
 /* ---------- Folder manager ---------- */
 function openFM(){ui.editFolder=null;resetFForm();renderFList();$('fm').classList.add('on');openLayer('fm',function(){$('fm').classList.remove('on')})}
@@ -44,11 +45,12 @@ if(ui.editFolder&&folder(ui.editFolder)){var f=folder(ui.editFolder);f.name=name
       [].forEach.call($('fc').children,function(x){x.classList.toggle('on',x.dataset.c===f.color)});$('fn').focus()}
     if(dl){
       var id=dl.dataset.fd,n=S.notes.filter(function(x){return x.folder===id}).length;
-      if(!confirm('Hapus folder ini?'+(n?' '+n+' catatan di dalamnya akan menjadi tanpa folder.':'')))return;
-      S.folders=S.folders.filter(function(x){return x.id!==id});
-      S.notes.forEach(function(x){if(x.folder===id)x.folder=''});
-      if(ui.folder===id)ui.folder='all';
-      save();renderFList();render();
+      tanya('Hapus folder ini?',n?n+' catatan di dalamnya akan menjadi tanpa folder.':'','Hapus',function(){
+        S.folders=S.folders.filter(function(x){return x.id!==id});
+        S.notes.forEach(function(x){if(x.folder===id)x.folder=''});
+        if(ui.folder===id)ui.folder='all';
+        save();renderFList();render();
+      });
     }
   });
 }

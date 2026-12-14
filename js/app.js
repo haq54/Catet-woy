@@ -2,7 +2,7 @@ import {$,toast,copyText} from './utils.js';
 import {SCHEMA,normalizeNote,cleanPlan,progress} from './model.js';
 import {KEY,PREMIG_KEY,COLORS,save,folder,premigData,sinkron,rusakData,buangRusak,S} from './state.js';
 import {openLayer,closeLayer,initNav} from './nav.js';
-import {exitPrompt,initExitPrompt} from './exit-prompt.js';
+import {exitPrompt,initExitPrompt,tanya} from './exit-prompt.js';
 import {doRecenter,initFolders} from './folders.js';
 import {render,initRender} from './render.js';
 import {initPlanEditor} from './plan-editor.js';
@@ -77,10 +77,13 @@ $('file').addEventListener('change',function(e){
   };
   r.readAsText(f);
 });
-$('wipe').addEventListener('click',function(){
-  if(!confirm('Hapus SEMUA catatan? Tindakan ini tidak bisa dibatalkan.'))return;
-  if(!confirm('Yakin? Pastikan sudah ekspor backup.'))return;
+function hapusSemua(){
   S.notes=[];buangRusak();save();try{localStorage.removeItem(PREMIG_KEY)}catch(e){}$('rusak').hidden=true;render();toast('Semua catatan dihapus');
+}
+$('wipe').addEventListener('click',function(){
+  tanya('Hapus semua catatan?','Tindakan ini tidak bisa dibatalkan.','Hapus',function(){
+    tanya('Yakin?','Pastikan sudah ekspor backup.','Hapus semua',hapusSemua);
+  });
 });
 
 /* ---------- PWA ---------- */

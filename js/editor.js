@@ -5,6 +5,7 @@ import {save,sinkron,folder,S,ui} from './state.js';
 import {openLayer,closeLayer} from './nav.js';
 import {render} from './render.js';
 import {renderPlan,growAll,flushPending,tidyPlan} from './plan-editor.js';
+import {tanya} from './exit-prompt.js';
 
 /* isi editor saat dibuka atau terakhir disimpan, untuk tahu siapa yang mengubah catatan */
 var dasar='';
@@ -59,14 +60,14 @@ function simpanDraf(){
   if(c.title||c.body.trim()||c.plan||!ui.cur.isNew)tulis(c);
 }
 
-/* bar "Urungkan" setelah catatan dihapus, tampil 6 detik */
+/* bar "Urungkan" setelah catatan dihapus, tampil 10 detik */
 var barUrung=null,urungT=0;
 function tutupUrung(){clearTimeout(urungT);barUrung.classList.remove('on');barUrung.style.pointerEvents='none';barUrung.style.visibility='hidden'}
 function tawarkanUrung(n,i){
   if(!barUrung){barUrung=document.createElement('button');barUrung.className='toast';barUrung.style.whiteSpace='nowrap';document.body.appendChild(barUrung)}
   barUrung.innerHTML='Catatan dihapus · <b>Urungkan</b>';
   barUrung.classList.add('on');barUrung.style.pointerEvents='auto';barUrung.style.visibility='visible';
-  clearTimeout(urungT);urungT=setTimeout(tutupUrung,6000);
+  clearTimeout(urungT);urungT=setTimeout(tutupUrung,10000);
   barUrung.onclick=function(){
     tutupUrung();sinkron();
     if(S.notes.some(function(x){return x.id===n.id}))return;
@@ -108,10 +109,19 @@ function setType(t){
   if(t==='target'&&p&&p.stages.length){
     /* satu tahap bernama bawaan tidak punya nama yang hilang, jadi tidak perlu ditanya */
     var named=p.stages.length>1||['',STAGE1].indexOf(p.stages[0].title.trim())<0;
-    if(named&&!confirm('Ubah ke Target? '+p.stages.length+' tahapan dilebur jadi satu daftar. Nama tahapan akan hilang; pekerjaan dan status centangnya tetap.'))return;
+    if(named){
+      tanya('Ubah ke Target?',p.stages.length+' tahapan dilebur jadi satu daftar. Nama tahapan akan hilang; pekerjaan dan status centangnya tetap.','Ubah',function(){
+        if(ui.cur!==c)return;
+        toFlat(p);pakaiJenis(c,t);
+      });
+      return;
+    }
     toFlat(p);
   }
   if(t==='chain')toStages(p);
+  pakaiJenis(c,t);
+}
+function pakaiJenis(c,t){
   c.type=t;c.goal=t!=='note';
   renderType();
 }
@@ -128,6 +138,12 @@ function closeEditor(keep){
   closeLayer('editor');
 }
 
+function hapusCatatan(){
+  sinkron();
+  flushPending();var c=bacaEditor();tidyPlan(c);delete c.isNew; /* yang dikembalikan: isi terakhir di layar */
+  var i=S.notes.findIndex(function(x){return x.id===c.id});if(i>=0)S.notes.splice(i,1);save();closeEditor(false);tawarkanUrung(c,Math.max(i,0));
+}
+
 /* pasang listener satu kali dari app.js */
 export function initEditor(){
   $('back').addEventListener('click',function(){closeEditor(true)});
@@ -135,10 +151,10 @@ export function initEditor(){
   $('efold').addEventListener('click',function(e){var b=e.target.closest('[data-ef]');if(b){ui.cur.folder=b.dataset.ef;renderEdFolders()}});
   $('ecopy').addEventListener('click',function(){copyText($('eb').value||$('et').value)});
   $('edel').addEventListener('click',function(){
-    if(!confirm('Hapus catatan ini?'))return;
-    sinkron();
-    flushPending();var c=bacaEditor();tidyPlan(c);delete c.isNew; /* yang dikembalikan: isi terakhir di layar */
-    var i=S.notes.findIndex(function(x){return x.id===c.id});if(i>=0)S.notes.splice(i,1);save();closeEditor(false);tawarkanUrung(c,Math.max(i,0));
+    var id=ui.cur.id;
+    tanya('Hapus catatan ini?','','Hapus',function(){
+      if(ui.cur&&ui.cur.id===id)hapusCatatan();
+    });
   });
   $('eb').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.max(this.scrollHeight,window.innerHeight*.42)+'px'});
   window.addEventListener('pagehide',simpanDraf);

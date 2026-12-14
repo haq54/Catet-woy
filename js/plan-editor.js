@@ -2,6 +2,7 @@
 import {$,uid,esc} from './utils.js';
 import {cleanPlan,progress,stageProgress,isDone} from './model.js';
 import {ui} from './state.js';
+import {tanya} from './exit-prompt.js';
 var openPasteCb=function(){};
 
 function pad2(n){return (n<10?'0':'')+n}
@@ -118,8 +119,10 @@ export function initPlanEditor(openPaste){
       p=ensurePlan();k=d.up||d.dn||d.rs;i=p.stages.findIndex(function(x){return x.id===k});if(i<0)return;
       if(d.rs){
         var st=p.stages[i];
-        if((st.items.length||st.title)&&!confirm('Hapus tahapan ini'+(st.items.length?' beserta '+st.items.length+' pekerjaannya':'')+'?'))return;
-        p.stages.splice(i,1);
+        var buang=function(){var j=p.stages.indexOf(st);if(j>=0){p.stages.splice(j,1);renderPlan()}};
+        if(st.items.length||st.title)tanya('Hapus tahapan ini?',st.items.length?st.items.length+' pekerjaan di dalamnya ikut terhapus.':'','Hapus',buang);
+        else buang();
+        return;
       }else{
         var j=d.up?i-1:i+1;if(j<0||j>=p.stages.length)return;
         var tmp=p.stages[i];p.stages[i]=p.stages[j];p.stages[j]=tmp;
