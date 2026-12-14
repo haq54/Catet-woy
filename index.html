@@ -75,6 +75,7 @@ if(location.protocol==='file:'){document.addEventListener('DOMContentLoaded',fun
       <div class="row"><div><b>Ekspor backup</b><span>Simpan semua catatan dan folder ke file .json</span></div><button class="btn pri" id="exp">Ekspor</button></div>
       <div class="row"><div><b>Impor backup</b><span>Gabungkan catatan dari file .json Catet Woy</span></div><button class="btn" id="imp">Impor</button></div>
       <div class="row" id="premig" hidden><div><b>Salinan sebelum migrasi</b><span>Data asli sebelum ada jenis catatan</span></div><button class="btn" id="premigb">Unduh</button></div>
+      <div class="row" id="rusak" hidden><div><b>Data gagal dibaca</b><span>Salinan mentahnya disimpan, unduh sebelum dihapus</span></div><button class="btn" id="rusakb">Unduh</button></div>
       <input type="file" id="file" accept="application/json,.json" hidden>
     </div>
     <div class="sec">
